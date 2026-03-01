@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArbScan — Arbitraasihakija</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1219;
+    --surface2: #121a24;
+    --border: #1e2d3d;
+    --accent: #00e5a0;
+    --accent2: #00b4ff;
+    --accent3: #ff6b35;
+    --text: #e8f0f8;
+    --muted: #4a6278;
+    --profit-high: #00e5a0;
+    --profit-mid: #f0c040;
+    --profit-low: #00b4ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0, 229, 160, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 160, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    right: -200px;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(0,229,160,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(8,12,16,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span {
+    color: var(--accent);
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .status-pill.live {
+    border-color: rgba(0,229,160,0.3);
+    color: var(--accent);
+  }
+
+  .pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,229,160,0.4); }
+    50% { opacity: 0.7; box-shadow: 0 0 0 4px rgba(0,229,160,0); }
+  }
+
+  .api-key-btn {
+    padding: 8px 16px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .api-key-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* STATS ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    padding: 24px 0;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .stat-card:hover { border-color: rgba(0,229,160,0.2); }
+  .stat-card:hover::before { opacity: 1; }
+
+  .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .stat-value.green { color: var(--accent); }
+  .stat-value.blue { color: var(--accent2); }
+  .stat-value.orange { color: var(--accent3); }
+
+  .stat-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .filter-group {
+    display: flex;
+    gap: 6px;
+  }
+
+  .filter-btn {
+    padding: 8px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .filter-btn:hover, .filter-btn.active {
+    background: rgba(0,229,160,0.1);
+    border-color: rgba(0,229,160,0.4);
+    color: var(--accent);
+  }
+
+  .filter-select {
+    padding: 8px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .filter-select:hover { border-color: rgba(0,229,160,0.3); }
+
+  .spacer { flex: 1; }
+
+  .scan-btn {
+    padding: 10px 24px;
+    background: linear-gradient(135deg, var(--accent), #00c87a);
+    border: none;
+    border-radius: 8px;
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .scan-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(0,229,160,0.3);
+  }
+
+  .scan-btn:active { transform: translateY(0); }
+
+  .scan-btn.scanning {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  /* API KEY MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    width: 480px;
+    max-width: 90vw;
+  }
+
+  .modal h2 {
+    font-size: 20px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+
+  .modal p {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 24px;
+    line-height: 1.6;
+  }
+
+  .modal p a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .modal-input {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+
+  .modal-input:focus { border-color: var(--accent); }
+
+  .modal-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .modal-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .modal-btn.primary {
+    background: var(--accent);
+    border: none;
+    color: #000;
+  }
+
+  .modal-btn.secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .modal-btn.primary:hover { box-shadow: 0 4px 16px rgba(0,229,160,0.3); }
+  .modal-btn.secondary:hover { border-color: var(--muted); color: var(--text); }
+
+  /* ARB TABLE */
+  .table-header {
+    display: grid;
+    grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr 1fr 120px;
+    gap: 12px;
+    padding: 10px 20px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .arb-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .arb-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: grid;
+    grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr 1fr 120px;
+    gap: 12px;
+    align-items: center;
+    transition: all 0.2s;
+    cursor: pointer;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .arb-card:hover {
+    border-color: rgba(0,229,160,0.25);
+    background: var(--surface2);
+    transform: translateY(-1px);
+  }
+
+  .arb-card.high { border-left: 3px solid var(--profit-high); }
+  .arb-card.mid { border-left: 3px solid var(--profit-mid); }
+  .arb-card.low { border-left: 3px solid var(--profit-low); }
+
+  .match-info {}
+
+  .match-teams {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .match-meta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .sport-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.05);
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .match-time {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .books-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .book-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+
+  .book-name {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .book-odds {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .profit-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .profit-badge.high { color: var(--profit-high); }
+  .profit-badge.mid { color: var(--profit-mid); }
+  .profit-badge.low { color: var(--profit-low); }
+
+  .stakes-cell {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .stake-row { color: var(--muted); }
+  .stake-row span { color: var(--text); font-weight: 600; }
+
+  .market-type {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .time-left {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent3);
+  }
+
+  .action-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .deep-link {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.15s;
+    display: block;
+  }
+
+  .deep-link.primary-link {
+    background: rgba(0,229,160,0.15);
+    border: 1px solid rgba(0,229,160,0.3);
+    color: var(--accent);
+  }
+
+  .deep-link.primary-link:hover {
+    background: rgba(0,229,160,0.25);
+  }
+
+  .deep-link.secondary-link {
+    background: rgba(0,180,255,0.1);
+    border: 1px solid rgba(0,180,255,0.2);
+    color: var(--accent2);
+  }
+
+  .deep-link.secondary-link:hover {
+    background: rgba(0,180,255,0.2);
+  }
+
+  /* STAKE CALCULATOR */
+  .calc-panel {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 340px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    padding: 24px;
+    z-index: 200;
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    overflow-y: auto;
+  }
+
+  .calc-panel.open {
+    transform: translateX(0);
+    box-shadow: -20px 0 60px rgba(0,0,0,0.5);
+  }
+
+  .calc-panel h3 {
+    font-size: 16px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .calc-match {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .calc-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .calc-input {
+    flex: 1;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 600;
+    outline: none;
+    text-align: right;
+    transition: border-color 0.2s;
+  }
+
+  .calc-input:focus { border-color: var(--accent); }
+
+  .euro-symbol {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .calc-results {
+    margin-top: 20px;
+  }
+
+  .calc-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-row-label {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .calc-row-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .calc-row-value.green { color: var(--accent); }
+
+  .calc-breakdown {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .calc-breakdown-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .calc-stake-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .calc-stake-book {
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .calc-stake-outcome {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .calc-stake-amount {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .close-calc {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 32px;
+    height: 32px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .close-calc:hover { color: var(--text); border-color: var(--muted); }
+
+  /* EMPTY / LOADING STATES */
+  .empty-state {
+    text-align: center;
+    padding: 80px 40px;
+    color: var(--muted);
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+
+  .empty-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .empty-desc {
+    font-size: 14px;
+    line-height: 1.6;
+    max-width: 400px;
+    margin: 0 auto 24px;
+  }
+
+  .loading-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    z-index: 9999;
+    transition: width 0.3s ease;
+  }
+
+  /* ERROR state */
+  .error-banner {
+    background: rgba(255,107,53,0.1);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 10px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: var(--accent3);
+    display: none;
+  }
+
+  .error-banner.show { display: flex; }
+
+  /* FOOTER */
+  .footer {
+    padding: 24px 0;
+    border-top: 1px solid var(--border);
+    margin-top: 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* DEMO MODE BADGE */
+  .demo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    background: rgba(255,107,53,0.1);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent3);
+    letter-spacing: 1px;
+  }
+
+  /* Responsive */
+  @media (max-width: 1100px) {
+    .table-header, .arb-card {
+      grid-template-columns: 2fr 1.5fr 1fr 1fr 100px;
+    }
+    .table-header .h-stakes,
+    .table-header .h-time,
+    .arb-card .stakes-cell,
+    .arb-card .time-left { display: none; }
+  }
+
+  @media (max-width: 768px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .table-header { display: none; }
+    .arb-card {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="loading-bar" id="loadingBar" style="width:0%"></div>
+
+<!-- API Key Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>⚙ Asetukset</h2>
+    <p>
+      <b>Railway Backend URL</b> — Syötä Railway-deployauksen URL (esim. <code>https://arbscan-backend.up.railway.app</code>)
+    </p>
+    <input type="text" class="modal-input" id="backendUrlInput" placeholder="https://xxxx.up.railway.app" />
+    <p style="margin-top:0; margin-bottom:16px;">
+      <b>The Odds API -avain</b> — Rekisteröidy osoitteessa <a href="https://the-odds-api.com" target="_blank">the-odds-api.com</a>
+    </p>
+    <input type="text" class="modal-input" id="apiKeyInput" placeholder="Liitä API-avain tähän..." />
+    <div class="modal-row">
+      <button class="modal-btn primary" onclick="saveApiKey()">Tallenna & Hae</button>
+      <button class="modal-btn secondary" onclick="closeModal()">Demo-tila</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stake Calculator Panel -->
+<div class="calc-panel" id="calcPanel">
+  <button class="close-calc" onclick="closeCalc()">✕</button>
+  <h3>Panosten laskuri</h3>
+  <div class="calc-match" id="calcMatchInfo">Valitse arbitraasi listasta</div>
+
+  <div class="calc-label">Kokonaispanos</div>
+  <div class="calc-input-row">
+    <span class="euro-symbol">€</span>
+    <input type="number" class="calc-input" id="totalStake" value="1000" oninput="updateCalc()" />
+  </div>
+
+  <div class="calc-results" id="calcResults"></div>
+</div>
+
+<!-- MAIN -->
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">⚡</div>
+        <div class="logo-text">Arb<span>Scan</span></div>
+      </div>
+      <div class="status-bar">
+        <div class="status-pill live" id="statusPill">
+          <div class="pulse" id="statusPulse"></div>
+          <span id="statusText">Demo-tila</span>
+        </div>
+        <div class="status-pill" id="creditsDisplay" style="display:none">
+          <span id="creditsText">— / — credits</span>
+        </div>
+        <button class="api-key-btn" onclick="openModal()">⚙ API-avain</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Aktiiviset arbitraasit</div>
+      <div class="stat-value green" id="statActive">0</div>
+      <div class="stat-sub" id="statLastScan">Ei skannauksia</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Korkein tuotto</div>
+      <div class="stat-value" id="statBestProfit">—</div>
+      <div class="stat-sub" id="statBestMatch">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Skannatut kohteet</div>
+      <div class="stat-value blue" id="statScanned">0</div>
+      <div class="stat-sub">Tämä sessio</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg. tuotto</div>
+      <div class="stat-value" id="statAvgProfit">—</div>
+      <div class="stat-sub">Löydetyistä arbitraaseista</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="filter-group">
+      <button class="filter-btn active" onclick="filterSport('all', this)">Kaikki</button>
+      <button class="filter-btn" onclick="filterSport('soccer', this)">⚽ Jalkapallo</button>
+      <button class="filter-btn" onclick="filterSport('basketball', this)">🏀 Koripallo</button>
+      <button class="filter-btn" onclick="filterSport('tennis', this)">🎾 Tennis</button>
+      <button class="filter-btn" onclick="filterSport('icehockey', this)">🏒 Jääkiekko</button>
+    </div>
+    <select class="filter-select" id="minProfitFilter" onchange="applyFilters()">
+      <option value="0">Kaikki tuotot</option>
+      <option value="1">Min. 1%</option>
+      <option value="2" selected>Min. 2%</option>
+      <option value="3">Min. 3%</option>
+      <option value="5">Min. 5%</option>
+    </select>
+    <select class="filter-select" id="regionFilter" onchange="applyFilters()">
+      <option value="eu">Eurooppa (EU)</option>
+      <option value="us">USA</option>
+      <option value="uk">Iso-Britannia</option>
+      <option value="au">Australia</option>
+    </select>
+    <div class="spacer"></div>
+    <div class="demo-badge" id="demoBadge">DEMO</div>
+    <button class="scan-btn" id="scanBtn" onclick="startScan()">
+      <span id="scanBtnIcon">⚡</span> <span id="scanBtnText">Hae Arbitraasit</span>
+    </button>
+  </div>
+
+  <!-- Error banner -->
+  <div class="error-banner" id="errorBanner">
+    ⚠️ <span id="errorText">Virhe haettaessa tietoja.</span>
+  </div>
+
+  <!-- Table header -->
+  <div class="table-header">
+    <div>Ottelu</div>
+    <div>Vedonlyöntisivustot</div>
+    <div>Tuotto %</div>
+    <div class="h-stakes">Panokset (€1000)</div>
+    <div>Markkina</div>
+    <div class="h-time">Alkaa</div>
+    <div>Toiminto</div>
+  </div>
+
+  <!-- Arb list -->
+  <div class="arb-list" id="arbList">
+    <div class="empty-state">
+      <div class="empty-icon">📡</div>
+      <div class="empty-title">Valmis skannaamaan</div>
+      <div class="empty-desc">
+        Paina "Hae Arbitraasit" aloittaaksesi. Voit käyttää demo-dataa ilman API-avainta tai syöttää oman avaimen saadaksesi oikeat kertoimet.
+      </div>
+      <button class="scan-btn" onclick="startScan()" style="margin: 0 auto; display:flex;">
+        ⚡ Aloita Skannaus
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="footer">
+    <span>ArbScan v1.0 — Henkilökohtainen työkalu</span>
+    <span id="footerCredits">The Odds API — demo-tila</span>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG — Päivitä BACKEND_URL Railway-deployauksen jälkeen
+// ============================================================
+let BACKEND_URL = localStorage.getItem('backendUrl') || '';
+
+// ============================================================
+// STATE
+// ============================================================
+let apiKey = localStorage.getItem('oddsApiKey') || '';
+let currentArbs = [];
+let allArbs = [];
+let currentSport = 'all';
+let totalScanned = 0;
+let calcData = null;
+
+// ============================================================
+// DEMO DATA (käytetään ilman API-avainta)
+// ============================================================
+const DEMO_ARBS = [
+  {
+    id: 1,
+    teams: 'Manchester City vs Arsenal',
+    sport: 'soccer',
+    sportEmoji: '⚽',
+    league: 'Premier League',
+    commenceTime: new Date(Date.now() + 3600000 * 5),
+    legs: [
+      { book: 'Pinnacle', url: 'https://pinnacle.com', outcome: 'Manchester City', odds: 2.38 },
+      { book: 'Unibet', url: 'https://unibet.com', outcome: 'Arsenal', odds: 3.50 },
+      { book: 'Betsson', url: 'https://betsson.com', outcome: 'Tasapeli', odds: 5.20 }
+    ],
+    market: '1X2',
+    profitPct: 4.7,
+    tier: 'high'
+  },
+  {
+    id: 2,
+    teams: 'Djokovic vs Alcaraz',
+    sport: 'tennis',
+    sportEmoji: '🎾',
+    league: 'ATP Finals',
+    commenceTime: new Date(Date.now() + 3600000 * 2),
+    legs: [
+      { book: 'Pinnacle', url: 'https://pinnacle.com', outcome: 'Djokovic', odds: 2.15 },
+      { book: 'Coolbet', url: 'https://coolbet.com', outcome: 'Alcaraz', odds: 2.10 }
+    ],
+    market: 'H2H',
+    profitPct: 2.2,
+    tier: 'mid'
+  },
+  {
+    id: 3,
+    teams: 'Lakers vs Celtics',
+    sport: 'basketball',
+    sportEmoji: '🏀',
+    league: 'NBA',
+    commenceTime: new Date(Date.now() + 3600000 * 8),
+    legs: [
+      { book: 'NordicBet', url: 'https://nordicbet.com', outcome: 'Lakers', odds: 2.05 },
+      { book: 'Unibet', url: 'https://unibet.com', outcome: 'Celtics', odds: 2.12 }
+    ],
+    market: 'Moneyline',
+    profitPct: 1.8,
+    tier: 'low'
+  },
+  {
+    id: 4,
+    teams: 'HJK vs IFK Göteborg',
+    sport: 'soccer',
+    sportEmoji: '⚽',
+    league: 'UEFA Conference League',
+    commenceTime: new Date(Date.now() + 3600000 * 24),
+    legs: [
+      { book: 'Veikkaus', url: 'https://veikkaus.fi', outcome: 'HJK', odds: 3.10 },
+      { book: 'Betsson', url: 'https://betsson.com', outcome: 'IFK Göteborg', odds: 2.80 },
+      { book: 'Unibet', url: 'https://unibet.com', outcome: 'Tasapeli', odds: 4.60 }
+    ],
+    market: '1X2',
+    profitPct: 5.3,
+    tier: 'high'
+  },
+  {
+    id: 5,
+    teams: 'Medvedev vs Zverev',
+    sport: 'tennis',
+    sportEmoji: '🎾',
+    league: 'Roland Garros',
+    commenceTime: new Date(Date.now() + 3600000 * 1.5),
+    legs: [
+      { book: 'Pinnacle', url: 'https://pinnacle.com', outcome: 'Medvedev', odds: 1.88 },
+      { book: 'NordicBet', url: 'https://nordicbet.com', outcome: 'Zverev', odds: 2.20 }
+    ],
+    market: 'H2H',
+    profitPct: 3.1,
+    tier: 'mid'
+  },
+  {
+    id: 6,
+    teams: 'Finland vs Sweden',
+    sport: 'icehockey',
+    sportEmoji: '🏒',
+    league: 'IIHF Worlds',
+    commenceTime: new Date(Date.now() + 3600000 * 12),
+    legs: [
+      { book: 'Veikkaus', url: 'https://veikkaus.fi', outcome: 'Finland', odds: 2.60 },
+      { book: 'Coolbet', url: 'https://coolbet.com', outcome: 'Sweden', odds: 2.55 }
+    ],
+    market: 'Moneyline',
+    profitPct: 2.9,
+    tier: 'mid'
+  }
+];
+
+// ============================================================
+// ARBITRAGE MATH
+// ============================================================
+function calculateArbitrage(odds, totalStake) {
+  const impliedProbs = odds.map(o => 1 / o);
+  const sumProbs = impliedProbs.reduce((a, b) => a + b, 0);
+  if (sumProbs < 1.0) {
+    const profitPct = (1 - sumProbs) * 100;
+    const stakes = impliedProbs.map(p => Math.round((p / sumProbs) * totalStake));
+    const totalReturn = Math.round(totalStake / sumProbs);
+    return { isArb: true, profitPct, stakes, totalReturn };
+  }
+  return { isArb: false };
+}
+
+// ============================================================
+// API FETCH (The Odds API)
+// ============================================================
+// ============================================================
+// SCAN via Railway backend
+// ============================================================
+async function startScan() {
+  const btn = document.getElementById('scanBtn');
+  const icon = document.getElementById('scanBtnIcon');
+  const text = document.getElementById('scanBtnText');
+  
+  btn.classList.add('scanning');
+  icon.textContent = '⏳';
+  text.textContent = 'Skannataan...';
+  
+  setLoadingBar(20);
+  hideError();
+  
+  try {
+    if (!apiKey) {
+      // DEMO MODE
+      await simulateDelay(1200);
+      setLoadingBar(60);
+      await simulateDelay(600);
+      setLoadingBar(90);
+      await simulateDelay(400);
+      
+      allArbs = [...DEMO_ARBS];
+      totalScanned += 47;
+      
+      document.getElementById('demoBadge').style.display = 'inline-flex';
+      document.getElementById('statusText').textContent = 'Demo-tila';
+
+    } else if (!BACKEND_URL) {
+      showError('Syötä Railway backend URL asetuksissa (⚙ API-avain).');
+      setLoadingBar(0);
+      return;
+
+    } else {
+      // LIVE MODE via Railway backend
+      document.getElementById('demoBadge').style.display = 'none';
+      document.getElementById('statusText').textContent = 'Live';
+      
+      const region = document.getElementById('regionFilter').value;
+      setLoadingBar(40);
+      
+      const url = `${BACKEND_URL}/api/scan?sport=${currentSport}&region=${region}&apiKey=${apiKey}`;
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || `HTTP ${response.status}`);
+      }
+      
+      setLoadingBar(80);
+      const result = await response.json();
+      
+      allArbs = result.arbs.map(a => ({
+        ...a,
+        commenceTime: new Date(a.commenceTime)
+      }));
+      
+      totalScanned += result.totalScanned || 0;
+      
+      if (result.creditsRemaining) {
+        document.getElementById('creditsText').textContent = `${result.creditsRemaining} credits jäljellä`;
+        document.getElementById('creditsDisplay').style.display = 'flex';
+        document.getElementById('footerCredits').textContent = `The Odds API — ${result.creditsUsed} käytetty`;
+      }
+    }
+    
+    setLoadingBar(100);
+    applyFilters();
+    updateStats();
+    
+    document.getElementById('statLastScan').textContent = `Päivitetty ${new Date().toLocaleTimeString('fi-FI')}`;
+    setTimeout(() => setLoadingBar(0), 500);
+    
+  } catch (err) {
+    showError('Virhe: ' + err.message);
+    setLoadingBar(0);
+  } finally {
+    btn.classList.remove('scanning');
+    icon.textContent = '⚡';
+    text.textContent = 'Hae Arbitraasit';
+  }
+}
+
+function simulateDelay(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ============================================================
+// FILTERS & RENDER
+// ============================================================
+function filterSport(sport, btn) {
+  currentSport = sport;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilters();
+}
+
+function applyFilters() {
+  const minProfit = parseFloat(document.getElementById('minProfitFilter').value);
+  
+  currentArbs = allArbs.filter(arb => {
+    const sportMatch = currentSport === 'all' || arb.sport === currentSport;
+    const profitMatch = arb.profitPct >= minProfit;
+    return sportMatch && profitMatch;
+  });
+  
+  renderArbs();
+}
+
+function renderArbs() {
+  const list = document.getElementById('arbList');
+  
+  if (currentArbs.length === 0 && allArbs.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📡</div>
+        <div class="empty-title">Valmis skannaamaan</div>
+        <div class="empty-desc">Paina "Hae Arbitraasit" aloittaaksesi. Käytä demo-dataa tai syötä API-avain.</div>
+        <button class="scan-btn" onclick="startScan()" style="margin: 0 auto; display:flex;">⚡ Aloita Skannaus</button>
+      </div>`;
+    return;
+  }
+  
+  if (currentArbs.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-title">Ei tuloksia suodattimilla</div>
+        <div class="empty-desc">Kokeile muuttaa suodattimet — löytyi ${allArbs.length} arbitraasia muilla kriteereillä.</div>
+      </div>`;
+    return;
+  }
+  
+  list.innerHTML = currentArbs.map(arb => renderArbCard(arb)).join('');
+}
+
+function renderArbCard(arb) {
+  const timeStr = formatTime(arb.commenceTime);
+  const timeLeft = formatTimeLeft(arb.commenceTime);
+  const stakes = calcStakesForArb(arb, 1000);
+  
+  const booksHtml = arb.legs.map((leg, i) => `
+    <div class="book-row">
+      <span class="book-name">${leg.book}</span>
+      <span class="book-odds">${leg.odds.toFixed(2)}</span>
+    </div>
+  `).join('');
+
+  const stakesHtml = arb.legs.map((leg, i) => `
+    <div class="stake-row">${leg.outcome.substring(0,12)}: <span>€${stakes[i]}</span></div>
+  `).join('');
+
+  const linksHtml = arb.legs.slice(0, 2).map((leg, i) => `
+    <a href="${leg.url}" target="_blank" class="deep-link ${i === 0 ? 'primary-link' : 'secondary-link'}">
+      ${leg.book} →
+    </a>
+  `).join('');
+
+  return `
+    <div class="arb-card ${arb.tier}" onclick="openCalc(${arb.id})">
+      <div class="match-info">
+        <div class="match-teams">${arb.teams}</div>
+        <div class="match-meta">
+          <span class="sport-badge">${arb.sportEmoji} ${arb.league}</span>
+          <span class="match-time">${timeStr}</span>
+        </div>
+      </div>
+      <div class="books-cell">${booksHtml}</div>
+      <div class="profit-badge ${arb.tier}">+${arb.profitPct}%</div>
+      <div class="stakes-cell">${stakesHtml}</div>
+      <div class="market-type">${arb.market}</div>
+      <div class="time-left">${timeLeft}</div>
+      <div class="action-cell" onclick="event.stopPropagation()">${linksHtml}</div>
+    </div>
+  `;
+}
+
+function calcStakesForArb(arb, total) {
+  const odds = arb.legs.map(l => l.odds);
+  const impliedProbs = odds.map(o => 1 / o);
+  const sumProbs = impliedProbs.reduce((a, b) => a + b, 0);
+  return impliedProbs.map(p => Math.round((p / sumProbs) * total));
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function updateStats() {
+  document.getElementById('statActive').textContent = currentArbs.length;
+  document.getElementById('statScanned').textContent = totalScanned;
+  
+  if (allArbs.length > 0) {
+    const best = allArbs[0];
+    document.getElementById('statBestProfit').textContent = '+' + best.profitPct + '%';
+    document.getElementById('statBestProfit').className = 'stat-value green';
+    document.getElementById('statBestMatch').textContent = best.teams.split(' vs ')[0] + ' vs ' + best.teams.split(' vs ')[1];
+    
+    const avg = (allArbs.reduce((s, a) => s + a.profitPct, 0) / allArbs.length).toFixed(1);
+    document.getElementById('statAvgProfit').textContent = '+' + avg + '%';
+    document.getElementById('statAvgProfit').className = 'stat-value green';
+  }
+}
+
+// ============================================================
+// STAKE CALCULATOR PANEL
+// ============================================================
+function openCalc(arbId) {
+  const arb = currentArbs.find(a => a.id === arbId);
+  if (!arb) return;
+  calcData = arb;
+  
+  document.getElementById('calcMatchInfo').textContent = arb.teams + ' — ' + arb.league;
+  document.getElementById('calcPanel').classList.add('open');
+  updateCalc();
+}
+
+function closeCalc() {
+  document.getElementById('calcPanel').classList.remove('open');
+}
+
+function updateCalc() {
+  if (!calcData) return;
+  
+  const total = parseFloat(document.getElementById('totalStake').value) || 1000;
+  const odds = calcData.legs.map(l => l.odds);
+  const impliedProbs = odds.map(o => 1 / o);
+  const sumProbs = impliedProbs.reduce((a, b) => a + b, 0);
+  const profitPct = ((1 - sumProbs) / sumProbs * 100).toFixed(2);
+  const totalReturn = Math.round(total / sumProbs);
+  const profit = totalReturn - total;
+  const stakes = impliedProbs.map(p => Math.round((p / sumProbs) * total));
+  
+  const stakeRows = calcData.legs.map((leg, i) => `
+    <div class="calc-stake-row">
+      <div>
+        <div class="calc-stake-book">${leg.book}</div>
+        <div class="calc-stake-outcome">${leg.outcome} @ ${leg.odds.toFixed(2)}</div>
+      </div>
+      <div class="calc-stake-amount">€${stakes[i]}</div>
+    </div>
+  `).join('');
+  
+  document.getElementById('calcResults').innerHTML = `
+    <div class="calc-row">
+      <div class="calc-row-label">Kokonaispanos</div>
+      <div class="calc-row-value">€${Math.round(total).toLocaleString()}</div>
+    </div>
+    <div class="calc-row">
+      <div class="calc-row-label">Tuotto takaisin</div>
+      <div class="calc-row-value">€${totalReturn.toLocaleString()}</div>
+    </div>
+    <div class="calc-row">
+      <div class="calc-row-label">Voitto</div>
+      <div class="calc-row-value green">+€${Math.round(profit).toLocaleString()} (+${profitPct}%)</div>
+    </div>
+    <div class="calc-breakdown">
+      <div class="calc-breakdown-title">Panosten jako</div>
+      ${stakeRows}
+    </div>
+  `;
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+function openModal() {
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('apiKeyInput').value = apiKey;
+  document.getElementById('backendUrlInput').value = BACKEND_URL;
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  const backend = document.getElementById('backendUrlInput').value.trim().replace(/\/$/, '');
+  
+  if (key) {
+    apiKey = key;
+    localStorage.setItem('oddsApiKey', key);
+  }
+  if (backend) {
+    BACKEND_URL = backend;
+    localStorage.setItem('backendUrl', backend);
+  }
+  
+  if (key && backend) {
+    document.getElementById('demoBadge').style.display = 'none';
+    document.getElementById('statusText').textContent = 'Live';
+  }
+  closeModal();
+  if (key && backend) startScan();
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function formatTime(date) {
+  return date.toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' }) + 
+    ' ' + date.toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatTimeLeft(date) {
+  const diff = date - Date.now();
+  if (diff < 0) return 'Käynnissä';
+  const hours = Math.floor(diff / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  if (hours > 24) return Math.floor(hours / 24) + 'pv';
+  if (hours > 0) return hours + 'h ' + mins + 'min';
+  return mins + ' min';
+}
+
+function setLoadingBar(pct) {
+  document.getElementById('loadingBar').style.width = pct + '%';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBanner');
+  document.getElementById('errorText').textContent = msg;
+  el.classList.add('show');
+}
+
+function hideError() {
+  document.getElementById('errorBanner').classList.remove('show');
+}
+
+// ============================================================
+// INIT
+// ============================================================
+window.addEventListener('load', () => {
+  if (apiKey) {
+    document.getElementById('demoBadge').style.display = 'none';
+    document.getElementById('statusText').textContent = 'Live — Avain tallennettu';
+  }
+  // Auto-scan with demo data on load
+  setTimeout(startScan, 500);
+});
+</script>
+</body>
+</html>
